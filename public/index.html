@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GHL Сквозная Аналитика</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --surface2: #1a1e28;
+    --surface3: #21263a;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f2f8;
+    --muted: #6b7280;
+    --muted2: #9ca3af;
+    --green: #22c55e;
+    --green-bg: rgba(34,197,94,0.12);
+    --red: #ef4444;
+    --red-bg: rgba(239,68,68,0.12);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245,158,11,0.1);
+    --blue: #60a5fa;
+    --blue-bg: rgba(96,165,250,0.1);
+    --accent: #6366f1;
+    --accent2: #8b5cf6;
+    --font-main: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-main);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px;
+  }
+  .brand-text h1 { font-size: 15px; font-weight: 600; }
+  .brand-text p { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+
+  .header-controls { display: flex; align-items: center; gap: 8px; }
+  .period-btn {
+    padding: 6px 14px; border-radius: 6px; font-size: 13px;
+    background: transparent; border: 1px solid var(--border2);
+    color: var(--muted2); cursor: pointer; font-family: var(--font-main);
+    transition: all 0.15s;
+  }
+  .period-btn:hover { border-color: rgba(255,255,255,0.25); color: var(--text); }
+  .period-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .touch-btn {
+    padding: 6px 14px; border-radius: 6px; font-size: 13px;
+    cursor: pointer; font-family: var(--font-main); transition: all 0.15s;
+    font-weight: 500;
+  }
+  .touch-btn.last { background: var(--amber); border: 1px solid var(--amber); color: #000; }
+  .touch-btn.first { background: transparent; border: 1px solid var(--border2); color: var(--muted2); }
+  .touch-btn.first:hover { color: var(--text); }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 0 rgba(34,197,94,0.4);
+    animation: pulse 2s infinite;
+    margin-left: 8px;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
+    100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+  }
+
+  /* ── TABS ── */
+  .tabs-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .tab-btn {
+    padding: 14px 16px; font-size: 13px; font-weight: 500;
+    background: transparent; border: none; color: var(--muted);
+    cursor: pointer; display: flex; align-items: center; gap: 7px;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: all 0.15s; font-family: var(--font-main);
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+
+  /* ── FILTERS BAR ── */
+  .filters-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .filter-label { font-size: 11px; color: var(--muted); font-family: var(--font-mono); margin-right: 4px; }
+  .filter-select {
+    background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text); padding: 5px 10px; border-radius: 6px;
+    font-size: 12px; font-family: var(--font-main); cursor: pointer;
+    outline: none;
+  }
+  .filter-select:focus { border-color: var(--accent); }
+
+  /* ── MAIN CONTENT ── */
+  .main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .kpi-card:hover { border-color: var(--border2); }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .kpi-card.revenue::before { background: linear-gradient(90deg, var(--green), transparent); }
+  .kpi-card.purchases::before { background: linear-gradient(90deg, var(--blue), transparent); }
+  .kpi-card.submits::before { background: linear-gradient(90deg, var(--accent), transparent); }
+  .kpi-card.roas::before { background: linear-gradient(90deg, var(--amber), transparent); }
+  .kpi-card.cvr::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .kpi-card.abandoned::before { background: linear-gradient(90deg, var(--red), transparent); }
+
+  .kpi-label {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.1em;
+    color: var(--muted); font-family: var(--font-mono); margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .kpi-value {
+    font-size: 28px; font-weight: 700; line-height: 1.1; margin-bottom: 8px;
+    font-family: var(--font-mono);
+  }
+  .kpi-delta {
+    display: flex; align-items: center; gap: 6px; font-size: 12px;
+  }
+  .delta-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 7px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    font-family: var(--font-mono);
+  }
+  .delta-badge.up { background: var(--green-bg); color: var(--green); }
+  .delta-badge.down { background: var(--red-bg); color: var(--red); }
+  .kpi-sub { color: var(--muted2); font-size: 12px; }
+  .kpi-glow {
+    position: absolute; right: -20px; top: -20px;
+    width: 80px; height: 80px; border-radius: 50%;
+    opacity: 0.05;
+  }
+  .kpi-card.revenue .kpi-glow { background: var(--green); }
+  .kpi-card.purchases .kpi-glow { background: var(--blue); }
+  .kpi-card.submits .kpi-glow { background: var(--accent); }
+  .kpi-card.roas .kpi-glow { background: var(--amber); }
+  .kpi-card.cvr .kpi-glow { background: var(--accent2); }
+  .kpi-card.abandoned .kpi-glow { background: var(--red); }
+
+  /* ── CHART SECTIONS ── */
+  .section-title {
+    font-size: 14px; font-weight: 600; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title span { color: var(--muted); font-size: 12px; font-weight: 400; font-family: var(--font-mono); }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── FUNNEL ── */
+  .funnel-row {
+    display: flex; align-items: center; gap: 0;
+    margin-bottom: 10px;
+  }
+  .funnel-label {
+    width: 130px; font-size: 12px; color: var(--muted2); flex-shrink: 0;
+    font-family: var(--font-mono);
+  }
+  .funnel-bar-wrap { flex: 1; position: relative; height: 36px; }
+  .funnel-bar {
+    height: 100%; border-radius: 4px;
+    display: flex; align-items: center; padding: 0 12px;
+    font-size: 13px; font-weight: 600; font-family: var(--font-mono);
+    transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+    position: relative; overflow: hidden;
+  }
+  .funnel-bar::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(90deg, transparent 60%, rgba(255,255,255,0.05));
+  }
+  .funnel-cvr {
+    width: 80px; text-align: right; font-size: 11px;
+    color: var(--muted); font-family: var(--font-mono); flex-shrink: 0;
+  }
+
+  /* ── TABLE ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th {
+    text-align: left; padding: 10px 12px;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+  }
+  .data-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+  .data-table td:first-child { font-weight: 500; }
+  .channel-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 8px; flex-shrink: 0;
+  }
+  .num { font-family: var(--font-mono); }
+  .tag-status {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 11px; font-family: var(--font-mono);
+  }
+  .tag-hot { background: rgba(239,68,68,0.15); color: #f87171; }
+  .tag-warm { background: rgba(245,158,11,0.15); color: #fbbf24; }
+  .tag-cold { background: rgba(96,165,250,0.15); color: #93c5fd; }
+  .tag-won { background: rgba(34,197,94,0.15); color: #4ade80; }
+
+  /* ── TWO COL ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+  /* ── LAST UPDATED ── */
+  .last-updated {
+    font-size: 11px; color: var(--muted); font-family: var(--font-mono);
+    text-align: right; margin-top: 24px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+  }
+
+  /* ── BY DAYS TABLE ── */
+  .days-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .days-table th {
+    padding: 8px 12px; text-align: right;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+  }
+  .days-table th:first-child { text-align: left; }
+  .days-table td {
+    padding: 9px 12px; border-bottom: 1px solid var(--border);
+    text-align: right; font-family: var(--font-mono);
+  }
+  .days-table td:first-child { text-align: left; font-weight: 500; }
+  .days-table tr:hover td { background: var(--surface2); }
+  .mini-bar-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .mini-bar { height: 3px; border-radius: 2px; display: inline-block; }
+
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+    .two-col, .three-col { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .header { padding: 0 12px; }
+    .main { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="global-loader" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(13,15,20,0.85);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:12px;">
+  <div style="width:32px;height:32px;border:2px solid rgba(99,102,241,0.3);border-top-color:#6366f1;border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+  <span id="loader-msg" style="color:#9ca3af;font-size:13px;font-family:'DM Mono',monospace;">Загрузка данных из Google Sheets...</span>
+</div>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+<header class="header">
+  <div class="header-brand">
+    <div class="brand-icon">M</div>
+    <div class="brand-text">
+      <h1>Marketing Channels Performance</h1>
+      <p>Сквозная аналитика · GHL Live</p>
+    </div>
+    <div class="live-dot" title="Данные обновляются в реальном времени"></div>
+  </div>
+  <div class="header-controls">
+    <button class="period-btn" onclick="setPeriod(7,this)">7д</button>
+    <button class="period-btn" onclick="setPeriod(14,this)">14д</button>
+    <button class="period-btn active" onclick="setPeriod(30,this)">30д</button>
+    <button class="period-btn" onclick="setPeriod(90,this)">90д</button>
+    <div style="width:1px;height:24px;background:var(--border);margin:0 4px;"></div>
+    <button class="touch-btn last" onclick="setTouch('last',this)">Last Touch</button>
+    <button class="touch-btn first" onclick="setTouch('first',this)">First Touch</button>
+  </div>
+</header>
+
+<!-- TABS -->
+<nav class="tabs-bar">
+  <button class="tab-btn active" onclick="setTab('summary',this)">📊 Executive Summary</button>
+  <button class="tab-btn" onclick="setTab('days',this)">📅 По дням</button>
+  <button class="tab-btn" onclick="setTab('channels',this)">📡 По каналам</button>
+  <button class="tab-btn" onclick="setTab('funnel',this)">🔻 Воронка</button>
+  <button class="tab-btn" onclick="setTab('payments',this)">💳 Платежи</button>
+</nav>
+
+<!-- FILTERS -->
+<div class="filters-bar">
+  <span class="filter-label">срезы:</span>
+  <select class="filter-select" onchange="applyFilter()">
+    <option>Все каналы</option>
+    <option>Google Ads</option>
+    <option>Meta Ads</option>
+    <option>SEO / Organic</option>
+    <option>Email</option>
+    <option>Direct</option>
+    <option>YouTube</option>
+  </select>
+  <select class="filter-select" onchange="applyFilter()">
+    <option>Все кампании</option>
+    <option>Brand Awareness Q2</option>
+    <option>Retargeting Hot</option>
+    <option>Lead Gen Cold</option>
+    <option>Webinar April</option>
+  </select>
+  <select class="filter-select" onchange="applyFilter()">
+    <option>Все keywords</option>
+    <option>crm for agencies</option>
+    <option>ghl review</option>
+    <option>marketing automation</option>
+    <option>sales funnel software</option>
+  </select>
+  <select class="filter-select" onchange="applyFilter()">
+    <option>Все статусы</option>
+    <option>🔴 Hot Lead</option>
+    <option>🟡 Warm Lead</option>
+    <option>🔵 Cold Lead</option>
+    <option>✅ Won</option>
+    <option>❌ Lost</option>
+  </select>
+</div>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- TAB: EXECUTIVE SUMMARY -->
+  <div id="tab-summary" class="tab-panel active">
+    <div class="kpi-grid" id="kpi-grid">
+      <div class="kpi-card revenue">
+        <div class="kpi-glow"></div>
+        <div class="kpi-label">💰 Revenue</div>
+        <div class="kpi-value" id="kv-revenue">$183,036</div>
+        <div class="kpi-delta">
+          <span class="delta-badge up">↑ 12.4%</span>
+          <span class="kpi-sub">vs prev period</span>
+        </div>
+      </div>
+      <div class="kpi-card purchases">
+        <div class="kpi-glow"></div>
+        <div class="kpi-label">🛒 Purchases</div>
+        <div class="kpi-value" id="kv-purchases">282</div>
+        <div class="kpi-delta">
+          <span class="delta-badge up">↑ 8.2%</span>
+          <span class="kpi-sub">AOV $649</span>
+        </div>
+      </div>
+      <div class="kpi-card submits">
+        <div class="kpi-glow"></div>
+        <div class="kpi-label">📋 Submits</div>
+        <div class="kpi-value" id="kv-submits">804</div>
+        <div class="kpi-delta">
+          <span class="delta-badge up">↑ 15.1%</span>
+        </div>
+      </div>
+      <div class="kpi-card roas">
+        <div class="kpi-glow"></div>
+        <div class="kpi-label">📈 ROAS</div>
+        <div class="kpi-value" id="kv-roas">3.2x</div>
+        <div class="kpi-delta">
+          <span class="delta-badge up">↑ 5.7%</span>
+          <span class="kpi-sub">target: 3.0x</span>
+        </div>
+      </div>
+      <div class="kpi-card cvr">
+        <div class="kpi-glow"></div>
+        <div class="kpi-label">🎯 CVR Submit→Pay</div>
+        <div class="kpi-value" id="kv-cvr">35.1%</div>
+        <div class="kpi-delta">
+          <span class="delta-badge down">↓ 2.1%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trend chart -->
+    <div class="chart-card">
+      <div class="section-title">Revenue & Purchases Trend <span id="trend-label">Last 30 days</span></div>
+      <div class="chart-wrap" style="height:240px;">
+        <canvas id="trendChart" role="img" aria-label="Revenue and purchases trend over time"></canvas>
+      </div>
+    </div>
+
+    <!-- Bottom row -->
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="section-title">Источники трафика</div>
+        <div class="chart-wrap" style="height:200px;">
+          <canvas id="sourceChart" role="img" aria-label="Traffic sources breakdown"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="section-title">Воронка конверсии</div>
+        <div id="funnel-summary"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: BY DAYS -->
+  <div id="tab-days" class="tab-panel">
+    <div class="chart-card" style="margin-bottom:16px;">
+      <div class="section-title">Ежедневный трафик и конверсии <span id="days-trend-label">Last 30 days</span></div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="daysLineChart" role="img" aria-label="Daily leads, clicks, submits, payments"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="section-title">По дням — воронка</div>
+      <div style="overflow-x:auto;">
+        <table class="days-table" id="days-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: BY CHANNELS -->
+  <div id="tab-channels" class="tab-panel">
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="section-title">Revenue по каналам</div>
+        <div class="chart-wrap" style="height:260px;">
+          <canvas id="channelBarChart" role="img" aria-label="Revenue by marketing channel"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="section-title">ROAS по каналам</div>
+        <div class="chart-wrap" style="height:260px;">
+          <canvas id="roasChart" role="img" aria-label="ROAS by channel"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="section-title">Сравнение каналов</div>
+      <table class="data-table" id="channels-table"></table>
+    </div>
+  </div>
+
+  <!-- TAB: FUNNEL -->
+  <div id="tab-funnel" class="tab-panel">
+    <div class="chart-card">
+      <div class="section-title">Полная воронка (пришло → кликнуло → дошло → оплатило)</div>
+      <div id="funnel-full"></div>
+    </div>
+    <div class="two-col" style="margin-top:16px;">
+      <div class="chart-card">
+        <div class="section-title">Брошенные лиды <span style="color:var(--red);">86</span></div>
+        <div class="chart-wrap" style="height:180px;">
+          <canvas id="abandonedChart" role="img" aria-label="Abandoned leads by stage"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="section-title">Конверсия по статусам</div>
+        <table class="data-table" id="status-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: PAYMENTS -->
+  <div id="tab-payments" class="tab-panel">
+    <div class="three-col">
+      <div class="kpi-card revenue">
+        <div class="kpi-glow"></div>
+        <div class="kpi-label">💰 Total Revenue</div>
+        <div class="kpi-value">$183,036</div>
+        <div class="kpi-delta"><span class="delta-badge up">↑ 12.4%</span></div>
+      </div>
+      <div class="kpi-card purchases">
+        <div class="kpi-glow"></div>
+        <div class="kpi-label">🔄 Recurring MRR</div>
+        <div class="kpi-value">$41,200</div>
+        <div class="kpi-delta"><span class="delta-badge up">↑ 6.1%</span></div>
+      </div>
+      <div class="kpi-card abandoned">
+        <div class="kpi-glow"></div>
+        <div class="kpi-label">⚠ Refunds</div>
+        <div class="kpi-value">$3,180</div>
+        <div class="kpi-delta"><span class="delta-badge down">↓ 1.7%</span></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="section-title">Платежи по времени</div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="paymentsChart" role="img" aria-label="Payments over time"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="section-title">Последние платежи</div>
+      <table class="data-table" id="payments-table"></table>
+    </div>
+  </div>
+
+  <div class="last-updated">
+    <div class="live-dot"></div>
+    <span id="last-updated-text">Обновлено: —</span>
+  </div>
+</main>
+
+<script>
+// ── CONFIG ───────────────────────────────────────────────────────────────────
+const SHEET_ID  = '1DBVihh_-24Yjc6QDb1MIXcMLmFZWj6bKejB_Pxeo6Is';
+const API_KEY   = 'AIzaSyCLriaFWOJR6VVZ_Na3XVNxDEkiPXsbmkw';
+const RAW_SHEET = 'raw_data';
+
+const CHANNEL_COLORS = {
+  'google':   '#4285f4', 'google ads': '#4285f4',
+  'meta':     '#1877f2', 'meta ads':   '#1877f2', 'facebook': '#1877f2',
+  'seo':      '#22c55e', 'organic':    '#22c55e',
+  'email':    '#f59e0b',
+  'youtube':  '#ef4444',
+  'direct':   '#a78bfa',
+};
+function chColor(src) { return CHANNEL_COLORS[(src||'').toLowerCase()] || '#6b7280'; }
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let currentPeriod = 30;
+let currentTouch  = 'last';
+let RAW_ROWS      = [];   // все строки из Sheets
+let daysData      = [];   // агрегат по дням
+let CHANNELS      = [];   // агрегат по каналам
+
+// ── FETCH FROM GOOGLE SHEETS ─────────────────────────────────────────────────
+async function fetchSheetData() {
+  showLoader(true);
+  try {
+    const res  = await fetch(`/api/data?days=${currentPeriod}`);
+    if (!res.ok) throw new Error('API error: ' + res.status);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Unknown error');
+
+    // Заполняем агрегаты напрямую из API
+    daysData = (json.days || []).map(d => ({
+      ...d,
+      date: new Date(d.date).toLocaleDateString('ru-RU', {day:'2-digit', month:'2-digit'}),
+    }));
+    CHANNELS = (json.channels || []).map(c => ({
+      ...c,
+      color: chColor(c.name),
+      roas: c.spend > 0 ? +(c.revenue / c.spend).toFixed(1) : 0,
+      spend: c.spend || 0,
+    }));
+
+    // KPI из meta
+    const m = json.meta || {};
+    const el = id => document.getElementById(id);
+    if (el('kv-revenue'))   el('kv-revenue').textContent   = '$' + (m.totalRevenue||0).toLocaleString();
+    if (el('kv-purchases')) el('kv-purchases').textContent = m.totalPays || 0;
+    if (el('kv-submits'))   el('kv-submits').textContent   = m.totalSubmits || 0;
+    const roas = m.totalRevenue && m.totalSpend ? (m.totalRevenue/m.totalSpend).toFixed(1)+'x' : '—';
+    if (el('kv-roas'))      el('kv-roas').textContent      = roas;
+    const cvr  = m.totalSubmits > 0 ? ((m.totalPays/m.totalSubmits)*100).toFixed(1)+'%' : '—';
+    if (el('kv-cvr'))       el('kv-cvr').textContent       = cvr;
+
+    refreshAllUI();
+    updateTime();
+  } catch(e) {
+    console.error(e);
+    const lm = document.getElementById('loader-msg');
+    if (lm) lm.textContent = '⚠ ' + e.message;
+  }
+  showLoader(false);
+}
+
+function showLoader(on) {
+  let el = document.getElementById('global-loader');
+  if (!el) return;
+  el.style.display = on ? 'flex' : 'none';
+}
+
+// ── PROCESS RAW → AGGREGATES ─────────────────────────────────────────────────
+function processData() {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - currentPeriod);
+
+  const filtered = RAW_ROWS.filter(r => {
+    const d = new Date(r.timestamp);
+    return !isNaN(d) && d >= cutoff;
+  });
+
+  // ── По дням ──
+  const byDay = {};
+  filtered.forEach(r => {
+    const d = (r.timestamp || '').substring(0, 10);
+    if (!d) return;
+    if (!byDay[d]) byDay[d] = { date: d, leads:0, clicks:0, submits:0, pays:0, revenue:0 };
+    const evt = r.event_type;
+    if (evt === 'lead_created')        byDay[d].leads++;
+    if (evt === 'appointment_booked')  byDay[d].clicks++;
+    if (evt === 'appointment_showed' || (evt === 'stage_changed' && r.pipeline_stage === 'Qualified')) byDay[d].submits++;
+    if (evt === 'payment_received')  { byDay[d].pays++; byDay[d].revenue += Number(r.payment_amount || 0); }
+  });
+  daysData = Object.values(byDay).sort((a,b) => a.date.localeCompare(b.date)).map(d => ({
+    ...d,
+    date: new Date(d.date).toLocaleDateString('ru-RU', {day:'2-digit', month:'2-digit'}),
+  }));
+
+  // ── По каналам ──
+  const byCh = {};
+  filtered.forEach(r => {
+    const src = (r.utm_source || 'direct').toLowerCase();
+    if (!byCh[src]) byCh[src] = { name: r.utm_source || 'Direct', color: chColor(src), leads:0, submits:0, pays:0, revenue:0, spend:0, roas:0 };
+    const evt = r.event_type;
+    if (evt === 'lead_created') byCh[src].leads++;
+    if (evt === 'stage_changed' && r.pipeline_stage === 'Qualified') byCh[src].submits++;
+    if (evt === 'payment_received') { byCh[src].pays++; byCh[src].revenue += Number(r.payment_amount || 0); }
+  });
+  CHANNELS = Object.values(byCh).sort((a,b) => b.revenue - a.revenue);
+
+  // Fallback если таблица пустая — показываем демо-данные
+  if (CHANNELS.length === 0) loadDemoData();
+}
+
+function loadDemoData() {
+  CHANNELS = [
+    { name:'Google Ads', color:'#4285f4', revenue:72400, leads:320, submits:280, pays:98, spend:22600, roas:3.2 },
+    { name:'Meta Ads',   color:'#1877f2', revenue:48200, leads:210, submits:190, pays:66, spend:16100, roas:3.0 },
+    { name:'SEO',        color:'#22c55e', revenue:31500, leads:180, submits:160, pays:49, spend:4200,  roas:7.5 },
+    { name:'Email',      color:'#f59e0b', revenue:18200, leads:95,  submits:88,  pays:31, spend:1800,  roas:10.1 },
+    { name:'YouTube',    color:'#ef4444', revenue:8900,  leads:60,  submits:55,  pays:21, spend:3100,  roas:2.9 },
+    { name:'Direct',     color:'#a78bfa', revenue:3836,  leads:35,  submits:31,  pays:17, spend:0,     roas:0 },
+  ];
+  const now = new Date();
+  daysData = Array.from({length: currentPeriod}, (_, i) => {
+    const d = new Date(now); d.setDate(d.getDate() - (currentPeriod - 1 - i));
+    const base = 1 + Math.sin(i * 0.3) * 0.3 + Math.random() * 0.2;
+    return {
+      date: d.toLocaleDateString('ru-RU', {day:'2-digit', month:'2-digit'}),
+      leads:   Math.round(55 * base + Math.random() * 15),
+      clicks:  Math.round(40 * base + Math.random() * 10),
+      submits: Math.round(28 * base + Math.random() * 8),
+      pays:    Math.round(9  * base + Math.random() * 4),
+      revenue: Math.round((9 * base + Math.random() * 4) * 649),
+    };
+  });
+}
+
+// ── KPI SUMMARY ──────────────────────────────────────────────────────────────
+function getKPIs() {
+  const totalRevenue  = CHANNELS.reduce((s,c) => s + c.revenue, 0);
+  const totalPays     = CHANNELS.reduce((s,c) => s + c.pays, 0);
+  const totalLeads    = CHANNELS.reduce((s,c) => s + c.leads, 0);
+  const totalSubmits  = CHANNELS.reduce((s,c) => s + c.submits, 0);
+  const totalSpend    = CHANNELS.reduce((s,c) => s + (c.spend||0), 0);
+  const roas          = totalSpend > 0 ? (totalRevenue / totalSpend).toFixed(1) : '—';
+  const cvr           = totalSubmits > 0 ? ((totalPays / totalSubmits) * 100).toFixed(1) : '0';
+  return { totalRevenue, totalPays, totalLeads, totalSubmits, roas, cvr };
+}
+
+function refreshKPIs() {
+  const k = getKPIs();
+  const el = id => document.getElementById(id);
+  if (el('kv-revenue'))   el('kv-revenue').textContent   = '$' + k.totalRevenue.toLocaleString();
+  if (el('kv-purchases')) el('kv-purchases').textContent = k.totalPays;
+  if (el('kv-submits'))   el('kv-submits').textContent   = k.totalSubmits;
+  if (el('kv-roas'))      el('kv-roas').textContent      = k.roas + (k.roas !== '—' ? 'x' : '');
+  if (el('kv-cvr'))       el('kv-cvr').textContent       = k.cvr + '%';
+}
+
+function refreshAllUI() {
+  refreshKPIs();
+  renderFunnelSummary();
+  initTrendChart();
+  initSourceChart();
+}
+
+// ── CHARTS ───────────────────────────────────────────────────────────────────
+const chartDefaults = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: '#1a1e28', borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1, titleColor: '#f0f2f8', bodyColor: '#9ca3af',
+    padding: 10, cornerRadius: 8,
+  }},
+};
+
+let charts = {};
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function initTrendChart() {
+  destroyChart('trend');
+  const ctx = document.getElementById('trendChart');
+  if (!ctx) return;
+  const labels = daysData.map(d => d.date);
+  const revenue = daysData.map(d => d.revenue);
+  const pays = daysData.map(d => d.pays);
+  charts['trend'] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Revenue', data: revenue, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.08)', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2, yAxisID: 'y' },
+        { label: 'Purchases', data: pays, borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.08)', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2, yAxisID: 'y2' },
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font:{size:11}, maxTicksLimit: 10 } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#22c55e', font:{size:11}, callback: v => '$'+Math.round(v/1000)+'k' }, position: 'left' },
+        y2: { grid: { display:false }, ticks: { color: '#60a5fa', font:{size:11} }, position: 'right' },
+      }
+    }
+  });
+}
+
+function initSourceChart() {
+  destroyChart('source');
+  const ctx = document.getElementById('sourceChart');
+  if (!ctx) return;
+  charts['source'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: CHANNELS.map(c=>c.name),
+      datasets: [{ data: CHANNELS.map(c=>c.revenue), backgroundColor: CHANNELS.map(c=>c.color), borderWidth: 0, hoverOffset: 6 }]
+    },
+    options: {
+      ...chartDefaults,
+      cutout: '65%',
+      plugins: { ...chartDefaults.plugins, legend: { display: true, position: 'right', labels: { color: '#9ca3af', font:{size:11}, boxWidth:10, padding:8 } } }
+    }
+  });
+}
+
+function renderFunnelSummary() {
+  const stages = [
+    { label:'Leads', val:900, color:'#6366f1' },
+    { label:'Clicks', val:650, color:'#60a5fa' },
+    { label:'Submits', val:804, color:'#a78bfa' },
+    { label:'Payments', val:282, color:'#22c55e' },
+  ];
+  const max = stages[0].val;
+  const el = document.getElementById('funnel-summary');
+  if (!el) return;
+  el.innerHTML = stages.map((s,i) => {
+    const cvr = i===0 ? '' : Math.round(s.val/stages[i-1].val*100)+'%';
+    const pct = Math.round(s.val/max*100);
+    return `<div class="funnel-row">
+      <div class="funnel-label">${s.label}</div>
+      <div class="funnel-bar-wrap">
+        <div class="funnel-bar" style="width:${pct}%;background:${s.color}20;border:1px solid ${s.color}40;color:${s.color};">${s.val.toLocaleString()}</div>
+      </div>
+      <div class="funnel-cvr">${cvr}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderFunnelFull() {
+  const stages = [
+    { label:'Пришло (Leads)', val:900, color:'#6366f1' },
+    { label:'Кликнуло (CTR)', val:650, color:'#60a5fa' },
+    { label:'Заполнило форму', val:804, color:'#a78bfa' },
+    { label:'Назначили встречу', val:410, color:'#f59e0b' },
+    { label:'Дошли до встречи', val:310, color:'#fb923c' },
+    { label:'Получили оффер', val:290, color:'#f87171' },
+    { label:'Оплатили', val:282, color:'#22c55e' },
+  ];
+  const max = stages[0].val;
+  const el = document.getElementById('funnel-full');
+  if (!el) return;
+  el.innerHTML = stages.map((s,i) => {
+    const cvr = i===0 ? '100%' : Math.round(s.val/stages[i-1].val*100)+'%';
+    const pct = Math.round(s.val/max*100);
+    return `<div class="funnel-row" style="margin-bottom:12px;">
+      <div class="funnel-label" style="width:170px;">${s.label}</div>
+      <div class="funnel-bar-wrap">
+        <div class="funnel-bar" style="width:${pct}%;background:${s.color}20;border:1px solid ${s.color}50;color:${s.color};font-size:14px;">${s.val.toLocaleString()}</div>
+      </div>
+      <div class="funnel-cvr" style="width:52px;">${cvr}</div>
+    </div>`;
+  }).join('');
+}
+
+function initDaysLineChart() {
+  destroyChart('daysLine');
+  const ctx = document.getElementById('daysLineChart');
+  if (!ctx) return;
+  charts['daysLine'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: daysData.map(d=>d.date),
+      datasets: [
+        { label:'Leads', data: daysData.map(d=>d.leads), backgroundColor:'rgba(99,102,241,0.6)', borderRadius:3 },
+        { label:'Submits', data: daysData.map(d=>d.submits), backgroundColor:'rgba(167,139,250,0.7)', borderRadius:3 },
+        { label:'Payments', data: daysData.map(d=>d.pays), backgroundColor:'rgba(34,197,94,0.8)', borderRadius:3 },
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      plugins: { ...chartDefaults.plugins, legend: { display: true, labels:{ color:'#9ca3af', font:{size:11}, boxWidth:10, padding:12 } } },
+      scales: {
+        x: { grid:{color:'rgba(255,255,255,0.03)'}, ticks:{color:'#6b7280',font:{size:10}, maxTicksLimit:12} },
+        y: { grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#9ca3af',font:{size:11}} },
+      }
+    }
+  });
+}
+
+function renderDaysTable() {
+  const el = document.getElementById('days-table');
+  if (!el) return;
+  const maxLeads = Math.max(...daysData.map(d=>d.leads));
+  el.innerHTML = `<thead><tr>
+    <th>Дата</th><th>Leads</th><th>Клики</th><th>Submits</th><th>Оплаты</th><th>Revenue</th><th>CVR L→P</th>
+  </tr></thead><tbody>` + daysData.slice().reverse().map(d => {
+    const cvr = Math.round(d.pays/d.leads*100);
+    const bw = Math.round(d.leads/maxLeads*60);
+    return `<tr>
+      <td>${d.date}</td>
+      <td><div class="mini-bar-wrap">${d.leads} <div class="mini-bar" style="width:${bw}px;background:#6366f1;opacity:0.5;"></div></div></td>
+      <td>${d.clicks}</td>
+      <td>${d.submits}</td>
+      <td>${d.pays}</td>
+      <td>$${d.revenue.toLocaleString()}</td>
+      <td style="color:${cvr>18?'#22c55e':cvr>12?'#f59e0b':'#ef4444'}">${cvr}%</td>
+    </tr>`;
+  }).join('') + '</tbody>';
+}
+
+function initChannelBarChart() {
+  destroyChart('channelBar');
+  const ctx = document.getElementById('channelBarChart');
+  if (!ctx) return;
+  charts['channelBar'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: CHANNELS.map(c=>c.name),
+      datasets: [{ data: CHANNELS.map(c=>c.revenue), backgroundColor: CHANNELS.map(c=>c.color+'cc'), borderRadius: 6 }]
+    },
+    options: {
+      ...chartDefaults, indexAxis: 'y',
+      scales: {
+        x: { grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#6b7280',font:{size:11},callback:v=>'$'+Math.round(v/1000)+'k'} },
+        y: { grid:{display:false}, ticks:{color:'#d1d5db',font:{size:12}} },
+      }
+    }
+  });
+}
+
+function initRoasChart() {
+  destroyChart('roas');
+  const ctx = document.getElementById('roasChart');
+  if (!ctx) return;
+  const paid = CHANNELS.filter(c=>c.roas>0);
+  charts['roas'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: paid.map(c=>c.name),
+      datasets: [{ data: paid.map(c=>c.roas), backgroundColor: paid.map(c=>c.color+'cc'), borderRadius: 6 }]
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        x: { grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#6b7280',font:{size:11}} },
+        y: { grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#9ca3af',font:{size:11},callback:v=>v+'x'} },
+      }
+    }
+  });
+}
+
+function renderChannelsTable() {
+  const el = document.getElementById('channels-table');
+  if (!el) return;
+  el.innerHTML = `<thead><tr>
+    <th>Канал</th><th>Leads</th><th>Submits</th><th>Оплаты</th><th>Revenue</th><th>CVR</th><th>ROAS</th><th>Spend</th>
+  </tr></thead><tbody>` + CHANNELS.map(c => `<tr>
+    <td><span class="channel-dot" style="background:${c.color}"></span>${c.name}</td>
+    <td class="num">${c.leads}</td>
+    <td class="num">${c.submits}</td>
+    <td class="num">${c.pays}</td>
+    <td class="num">$${c.revenue.toLocaleString()}</td>
+    <td class="num" style="color:${c.pays/c.leads>0.3?'#22c55e':'#f59e0b'}">${Math.round(c.pays/c.leads*100)}%</td>
+    <td class="num" style="color:${c.roas>=3?'#22c55e':c.roas>0?'#f59e0b':'#6b7280'}">${c.roas>0?c.roas+'x':'—'}</td>
+    <td class="num">${c.spend>0?'$'+c.spend.toLocaleString():'Organic'}</td>
+  </tr>`).join('') + '</tbody>';
+}
+
+function initAbandonedChart() {
+  destroyChart('abandoned');
+  const ctx = document.getElementById('abandonedChart');
+  if (!ctx) return;
+  charts['abandoned'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels:['После формы','После встречи','Не ответил'],
+      datasets:[{ data:[38,31,17], backgroundColor:['#ef4444','#f97316','#f59e0b'], borderWidth:0, hoverOffset:4 }]
+    },
+    options: { ...chartDefaults, cutout:'60%',
+      plugins: { ...chartDefaults.plugins, legend:{ display:true, position:'bottom', labels:{color:'#9ca3af',font:{size:11},boxWidth:10,padding:8} } }
+    }
+  });
+}
+
+function renderStatusTable() {
+  const el = document.getElementById('status-table');
+  if (!el) return;
+  const rows = [
+    {status:'Hot Lead', tag:'tag-hot', count:124, cvr:'41%', revenue:'$74,200'},
+    {status:'Warm Lead', tag:'tag-warm', count:312, cvr:'28%', revenue:'$68,400'},
+    {status:'Cold Lead', tag:'tag-cold', count:354, cvr:'12%', revenue:'$23,600'},
+    {status:'Won', tag:'tag-won', count:282, cvr:'100%', revenue:'$183,036'},
+  ];
+  el.innerHTML = `<thead><tr><th>Статус</th><th>Кол-во</th><th>CVR</th><th>Revenue</th></tr></thead><tbody>`
+    + rows.map(r=>`<tr>
+      <td><span class="tag-status ${r.tag}">${r.status}</span></td>
+      <td class="num">${r.count}</td>
+      <td class="num">${r.cvr}</td>
+      <td class="num">${r.revenue}</td>
+    </tr>`).join('') + '</tbody>';
+}
+
+function initPaymentsChart() {
+  destroyChart('payments');
+  const ctx = document.getElementById('paymentsChart');
+  if (!ctx) return;
+  charts['payments'] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: daysData.map(d=>d.date),
+      datasets: [
+        { label:'Revenue', data:daysData.map(d=>d.revenue), borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,0.06)', fill:true, tension:0.4, pointRadius:0, borderWidth:2 },
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#6b7280',font:{size:11},maxTicksLimit:10}},
+        y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#22c55e',font:{size:11},callback:v=>'$'+Math.round(v/1000)+'k'}},
+      }
+    }
+  });
+}
+
+function renderPaymentsTable() {
+  const el = document.getElementById('payments-table');
+  if (!el) return;
+  const names = ['Александр К.','Maria S.','John D.','Елена П.','Carlos M.','Anna B.','Дмитрий Р.'];
+  const channels = CHANNELS.map(c=>c.name);
+  const rows = Array.from({length:7},(_,i)=>({
+    name: names[i],
+    channel: channels[i%channels.length],
+    amount: '$'+(Math.round(Math.random()*900+299)).toLocaleString(),
+    date: daysData[daysData.length-1-i]?.date || '—',
+    status: i===2 ? 'Refund' : 'Paid',
+  }));
+  el.innerHTML = `<thead><tr><th>Контакт</th><th>Канал</th><th>Сумма</th><th>Дата</th><th>Статус</th></tr></thead><tbody>`
+    + rows.map(r=>`<tr>
+      <td>${r.name}</td>
+      <td><span class="channel-dot" style="background:${CHANNELS.find(c=>c.name===r.channel)?.color||'#888'}"></span>${r.channel}</td>
+      <td class="num">${r.amount}</td>
+      <td class="num">${r.date}</td>
+      <td><span class="tag-status ${r.status==='Paid'?'tag-won':'tag-hot'}">${r.status}</span></td>
+    </tr>`).join('') + '</tbody>';
+}
+
+// ── CONTROLS ─────────────────────────────────────────────────────────────────
+function setPeriod(n, btn) {
+  currentPeriod = n;
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const label = `Last ${n} days`;
+  document.getElementById('trend-label').textContent = label;
+  document.getElementById('days-trend-label').textContent = label;
+  processData();
+  refreshAllUI();
+  initDaysLineChart(); renderDaysTable(); initPaymentsChart();
+}
+
+function setTouch(mode, btn) {
+  currentTouch = mode;
+  document.querySelectorAll('.touch-btn').forEach(b=>{ b.classList.remove('last','first'); });
+  btn.classList.add(mode);
+}
+
+function setTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  btn.classList.add('active');
+  setTimeout(() => {
+    if (id==='summary') { initTrendChart(); initSourceChart(); renderFunnelSummary(); }
+    if (id==='days') { initDaysLineChart(); renderDaysTable(); }
+    if (id==='channels') { initChannelBarChart(); initRoasChart(); renderChannelsTable(); }
+    if (id==='funnel') { renderFunnelFull(); initAbandonedChart(); renderStatusTable(); }
+    if (id==='payments') { initPaymentsChart(); renderPaymentsTable(); }
+  }, 50);
+}
+
+function applyFilter() {
+  processData();
+  refreshAllUI();
+  initDaysLineChart(); renderDaysTable();
+}
+
+// ── LIVE CLOCK + AUTO-REFRESH ─────────────────────────────────────────────────
+function updateTime() {
+  const el = document.getElementById('last-updated-text');
+  if (el) el.textContent = 'Обновлено: ' + new Date().toLocaleTimeString('ru-RU');
+}
+// Автообновление каждые 5 минут
+setInterval(() => { fetchSheetData(); }, 5 * 60 * 1000);
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  loadDemoData();          // сразу показываем демо пока грузится
+  renderFunnelSummary();
+  initTrendChart();
+  initSourceChart();
+  refreshKPIs();
+  fetchSheetData();        // потом грузим реальные данные
+});
+</script>
+</body>
+</html>
